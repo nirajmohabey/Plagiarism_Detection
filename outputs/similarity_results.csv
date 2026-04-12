@@ -1,0 +1,6 @@
+query_sha256,rank,candidate_document_id,candidate_source_path,semantic_overlap_pct,structural_overlap_pct,hybrid_score_0_1,risk_level
+f11057e163fa484d7547ff1aa3b416449361c74a3a1668d2f152afdbad02f242,1,98f22611-8d76-506c-93a3-167af53c0e0a,data\g0pA_taska.txt,100.0,100.0,1.0,high
+f11057e163fa484d7547ff1aa3b416449361c74a3a1668d2f152afdbad02f242,2,afba3130-3676-58ad-b547-a2f95e6b4c6f,data\g3pB_taska.txt,85.9219,16.2037,0.615205,medium
+f11057e163fa484d7547ff1aa3b416449361c74a3a1668d2f152afdbad02f242,3,032ba967-0894-5e9b-98e1-fcc900070bf6,data\g1pD_taska.txt,84.8764,15.6682,0.606535,medium
+f11057e163fa484d7547ff1aa3b416449361c74a3a1668d2f152afdbad02f242,4,d1db1b8d-e867-5be2-96ef-c66a74b437c6,data\g1pA_taska.txt,84.7539,13.8889,0.599511,medium
+f11057e163fa484d7547ff1aa3b416449361c74a3a1668d2f152afdbad02f242,5,2ac862a2-6faa-5814-b9c7-b8e094fa45a1,data\g0pE_taska.txt,84.4205,12.7208,0.593256,medium

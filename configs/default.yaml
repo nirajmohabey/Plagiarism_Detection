@@ -1,0 +1,74 @@
+# Privacy-Preserving Document Similarity Engine — default configuration
+# All paths are relative to the repository root unless absolute.
+
+project:
+  name: "Privacy-Preserving Document Similarity Engine"
+  seed: 42
+
+paths:
+  repo_root: "."
+  corpus_dir: "data"
+  store_dir: "outputs/store"
+  outputs_dir: "outputs"
+
+ingestion:
+  text_glob: "*.txt"
+  encoding: "utf-8"
+  errors: "ignore"
+  # Optional metadata CSV (columns: File, Task, Category) — filename only, not body
+  file_information_csv: "data/file_information.csv"
+
+privacy:
+  # Structural channel uses the first 64 bits of SHA-256(normalized_token) per token (stored as uint64 arrays).
+  simhash_bits: 64
+  minhash_num_perm: 128
+  minhash_seed: 42
+  bloom_num_bits: 1024
+  bloom_num_hashes: 3
+  bloom_enabled: true
+
+semantic:
+  model_name: "sentence-transformers/all-MiniLM-L6-v2"
+  batch_size: 32
+  normalize_embeddings: true
+  # Mean pooling is handled by sentence-transformers encode
+
+structural:
+  lcs_max_tokens: 1024
+  # Normalized LCS score = lcs_len / max(len_a, len_b)
+  normalize: "max_length"
+
+retrieval:
+  backend: "faiss"   # faiss | sklearn
+  metric: "cosine"   # cosine (vectors L2-normalized) — FAISS uses inner product
+  top_k_default: 8
+
+similarity_engine:
+  weight_semantic: 0.65
+  weight_structural: 0.35
+  # Weights renormalized if sum != 1.0
+
+decision_engine:
+  risk_thresholds:
+    low_max: 0.35
+    medium_max: 0.65
+  # hybrid score in [0,1]
+
+evaluation:
+  pair_seed: 42
+  max_positive_pairs: 120
+  max_negative_pairs: 120
+  val_fraction: 0.25
+  threshold_grid_steps: 31
+  methods:
+    - "lcs_only"
+    - "semantic_only"
+    - "hybrid"
+
+performance:
+  n_jobs: -1
+  batch_size: 32  # alias for semantic batch_size if not set per-component
+
+logging:
+  level: "INFO"
+  format: "%(asctime)s | %(levelname)s | %(name)s | %(message)s"

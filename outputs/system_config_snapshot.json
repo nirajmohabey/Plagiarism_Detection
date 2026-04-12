@@ -1,0 +1,71 @@
+{
+  "decision_engine": {
+    "risk_thresholds": {
+      "low_max": 0.35,
+      "medium_max": 0.65
+    }
+  },
+  "evaluation": {
+    "max_negative_pairs": 120,
+    "max_positive_pairs": 120,
+    "methods": [
+      "lcs_only",
+      "semantic_only",
+      "hybrid"
+    ],
+    "pair_seed": 42,
+    "threshold_grid_steps": 31,
+    "val_fraction": 0.25
+  },
+  "ingestion": {
+    "encoding": "utf-8",
+    "errors": "ignore",
+    "file_information_csv": "data/file_information.csv",
+    "text_glob": "*.txt"
+  },
+  "logging": {
+    "format": "%(asctime)s | %(levelname)s | %(name)s | %(message)s",
+    "level": "INFO"
+  },
+  "paths": {
+    "corpus_dir": "data",
+    "outputs_dir": "outputs",
+    "repo_root": "G:\\Semantic_Plagiarism_Detection_Engine",
+    "store_dir": "outputs/store"
+  },
+  "performance": {
+    "batch_size": 32,
+    "n_jobs": -1
+  },
+  "privacy": {
+    "bloom_enabled": true,
+    "bloom_num_bits": 1024,
+    "bloom_num_hashes": 3,
+    "minhash_num_perm": 128,
+    "minhash_seed": 42,
+    "simhash_bits": 64,
+    "token_hash_hex_chars": 16
+  },
+  "project": {
+    "name": "Privacy-Preserving Document Similarity Engine",
+    "seed": 42
+  },
+  "retrieval": {
+    "backend": "faiss",
+    "metric": "cosine",
+    "top_k_default": 8
+  },
+  "semantic": {
+    "batch_size": 32,
+    "model_name": "sentence-transformers/all-MiniLM-L6-v2",
+    "normalize_embeddings": true
+  },
+  "similarity_engine": {
+    "weight_semantic": 0.65,
+    "weight_structural": 0.35
+  },
+  "structural": {
+    "lcs_max_tokens": 1024,
+    "normalize": "max_length"
+  }
+}
