@@ -1,8 +1,8 @@
-# Privacy-Preserving Document Similarity Engine
+# Document similarity
 
 ## 1. Executive Summary
 
-This repository implements an **evaluation-driven, privacy-preserving document similarity system** for semantic and structural overlap assessment. Documents are converted into **non-reversible token digests** (for a structural/LCS channel), **dense embeddings** (MiniLM-class sentence transformers), and **probabilistic sketches** (SimHash, MinHash, optional Bloom filter). **Raw document bodies are not written to disk** after ingestion; only derived representations and catalog metadata (paths, lengths, optional labels) are persisted. A **hybrid score** combines semantic similarity (cosine on L2-normalized embeddings mapped to \([0,1]\)) and normalized **longest common subsequence (LCS)** length on hashed token sequences. **Top‑K retrieval** uses **FAISS** (inner product on normalized vectors) with an automatic **scikit-learn** fallback.
+Find documents with similar wording or meaning. The index stores token hashes and sentence embeddings alongside catalog metadata. Retrieval uses FAISS when available and falls back to scikit-learn.
 
 ## 2. Problem (Privacy + Plagiarism)
 
