@@ -2,26 +2,26 @@
 
 ## 1. Executive Summary
 
-Find documents with similar wording or meaning. The index stores token hashes and sentence embeddings alongside catalog metadata. Retrieval uses FAISS when available and falls back to scikit-learn.
+Find documents with similar wording or meaning. The private store encrypts token sequences, embeddings, catalog metadata and the optional FAISS index. Retrieval falls back to scikit-learn when FAISS is unavailable.
 
 ## 2. Problem (Privacy + Plagiarism)
 
-Organizations need to flag **semantically or structurally similar** documents (e.g., policy reuse, answer copying, template leakage) **without retaining sensitive source text** in long-lived indexes—especially under data-minimization expectations. Naive bag-of-words or scraping-based tools either **store plaintext**, **leak content** through logs, or **confuse lexical overlap with meaning**. This system frames similarity as **inference over private feature states**: embeddings and hashed token sequences, plus optional sketches for deduplication or future research—not as archival text search.
+The engine compares documents for similar passages or ideas. Treat the index and the comparison process as sensitive as the original corpus. Only users authorized to read the source documents should have access to the key, the runtime or its reports.
 
 ## 3. Approach (Hybrid + Secure)
 
 - **Structural channel:** Tokens from normalized text are mapped to **deterministic 64-bit ids** from SHA-256 prefixes. **LCS** is computed with dynamic programming on these id sequences, then **normalized** by \(\mathrm{LCS}/\max(|a|,|b|)\) (configurable).
 - **Semantic channel:** **Sentence embeddings** (`sentence-transformers/all-MiniLM-L6-v2` by default) with **L2-normalized** vectors; cosine similarity is computed as a dot product, then mapped from \([-1,1]\) to \([0,1]\) for combination with structural scores.
 - **Hybrid:** \(\text{score} = w_s \cdot \text{semantic}_{01} + w_t \cdot \text{structural}\) with **config-driven weights** renormalized to sum to 1.
-- **Privacy artifacts:** **SimHash**, **MinHash**, and optional **Bloom filter** bitstrings are stored per document for sketch-based workflows; they do not recover plaintext.
+- **Storage** uses AES-256-GCM with a fresh random nonce per write. Document and query IDs are random. The engine omits content hashes and membership sketches from its reports.
 - **Retrieval:** Vector index for **top‑K** candidates, then **hybrid re-ranking** using stored structural sequences (still no raw text on disk).
 
 ## 4. Architecture
 
 | Component | Role |
 |-----------|------|
-| `ingestion/` | Discover corpus files, assign `document_id` (UUID5 from content hash), attach metadata, invoke privacy + embedding; **strip `raw_text` before persistence**. |
-| `privacy/` | Token-derived ids, SimHash, MinHash, Bloom sketch. |
+| `ingestion/` | Bound input size, assign opaque document IDs, compute embeddings, drop raw text and seal the store. |
+| `privacy/` | Internal comparison identifiers and authenticated storage. |
 | `features/` | LCS DP, semantic encoder wrapper. |
 | `retrieval/` | FAISS `IndexFlatIP` or `sklearn.neighbors.NearestNeighbors` (cosine). |
 | `similarity_engine/` | Hybrid combination of semantic + structural channels. |
@@ -42,8 +42,8 @@ For each method, the runner **sweeps thresholds** on a training subset of pairs,
 
 ## 6. Limitations (Honest)
 
-- **Token hashing is not encryption:** With a **fixed, known hash of tokens**, an adversary with auxiliary knowledge could **guess** short or predictable strings. This mitigates **casual exposure** of bodies in storage, not a motivated cryptanalytic opponent.
-- **Truncated digests** (`token_hash_hex_chars` in config) trade space for collision risk if extended beyond the implemented int64-from-SHA256 path.
+- Keep the store key in a secret manager outside the repository. Limit queries to authorized operators. Match scores and repeated candidate IDs may reveal membership even without filenames.
+- The default reader accepts at most 1,024 regular files, 256 KiB each and 16 MiB total. Each query and corpus document is capped at 65,536 normalized characters and 8,192 tokens. Semantic input uses the first 8,192 characters. Set CPU, memory and execution limits in the host if running as a service.
 - **LCS cost** is \(O(nm)\) on capped token sequences; very large caps increase CPU time (parallelized over pairs via `joblib` where beneficial).
 - **First run** downloads the sentence-transformer model and may require significant disk and RAM.
 - **FAISS** may fail on some platforms; the system **falls back to sklearn** automatically when FAISS build/load fails.
@@ -53,11 +53,16 @@ For each method, the runner **sweeps thresholds** on a training subset of pairs,
 
 **Prerequisites:** Python 3.10+ recommended, `pip install -r requirements.txt`.
 
+Inject `SIMILARITY_STORE_KEY` as a fresh random 32-byte key encoded in hexadecimal. Use the same key for later reads. The following temporary key is suitable for a disposable local example. Losing it requires rebuilding the store.
+
+For an existing installation, move legacy plaintext arrays, metadata, indexes and reports to restricted storage before rebuilding in an empty directory. The new loader ignores legacy files. Rebuilding does not erase older copies or backups.
+
 ```bash
+export SIMILARITY_STORE_KEY="$(python -c 'import secrets; print(secrets.token_hex(32))')"
 # Full rebuild: ingest corpus → vector index → evaluation → snapshot config
 python run.py pipeline
 
-# Optional: run a query (query file is read in memory only; outputs use SHA-256 of normalized text as query id)
+# Run a query with a fresh, opaque query ID
 python run.py query --query-file data/g0pA_taska.txt --top-k 5
 ```
 
@@ -65,13 +70,12 @@ python run.py query --query-file data/g0pA_taska.txt --top-k 5
 
 | Output | Description |
 |--------|-------------|
-| `outputs/store/embeddings.npy` | L2-normalized embedding matrix (float32). |
-| `outputs/store/structural_tokens.npy` | First 64 bits of SHA-256 per token as **`uint64`** rows (zero-padded; effective length in `structural_lengths.npy`). |
-| `outputs/store/metadata.jsonl` | One JSON object per line: ids, hashes, sketches, **metadata only**. |
-| `outputs/store/faiss.index` | FAISS index (if build succeeded). |
+| `outputs/store/corpus.enc` | Encrypted embeddings, ordered token data, lengths and catalog metadata. |
+| `outputs/store/faiss.enc` | Optional encrypted vector index bound to its embedding matrix. |
 | `outputs/evaluation.json` | Metrics and threshold sweep results. |
 | `outputs/system_config_snapshot.json` | Frozen config used for a pipeline run. |
-| `outputs/similarity_results.csv` | Produced by `query`; ranks, hybrid score, risk, overlap percentages. |
+| `outputs/similarity_results.csv` | Private query results with opaque IDs, ranks, scores and risk levels. Git ignores this file. |
+| `outputs/similarity_results.example.csv` | Sample result format with newly assigned IDs and no source paths. |
 
 **Unit tests:**
 
@@ -80,4 +84,4 @@ python -m pytest tests -q
 ```
 
 **Interview positioning (one line):**  
-*Designed a privacy-preserving document similarity system using hybrid structural (LCS on SHA-derived token ids) and semantic (sentence-embedding cosine) signals, with embedding-only persistence, FAISS/sklearn retrieval, and threshold-tuned pair evaluation—without retaining raw document text in the durable store.*
+*Built a document similarity engine that combines sequence matching and sentence embeddings, encrypts the saved index and evaluates rankings on labeled examples.*

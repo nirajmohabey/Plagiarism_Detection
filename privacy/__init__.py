@@ -1,3 +1,3 @@
-from privacy.representations import PrivacyRepresentations, SketchBundle
+from privacy.representations import structural_ids
 
-__all__ = ["PrivacyRepresentations", "SketchBundle"]
+__all__ = ["structural_ids"]

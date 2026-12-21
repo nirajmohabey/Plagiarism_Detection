@@ -144,7 +144,8 @@ class EvaluationRunner:
 
         if self._n_jobs == 1 or len(pairs) < 16:
             return np.array([one(p) for p in pairs], dtype=np.float64)
-        scores = Parallel(n_jobs=self._n_jobs)(delayed(one)(p) for p in pairs)
+        # Keep decrypted arrays in this process, away from disk-backed worker transfers.
+        scores = Parallel(n_jobs=self._n_jobs, require="sharedmem")(delayed(one)(p) for p in pairs)
         return np.asarray(scores, dtype=np.float64)
 
     def run(
