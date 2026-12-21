@@ -14,6 +14,8 @@ class SemanticEncoder:
     def __init__(self, config: Dict[str, Any]) -> None:
         self._cfg = config["semantic"]
         self._batch = int(config.get("performance", {}).get("batch_size", self._cfg.get("batch_size", 32)))
+        if not 1 <= self._batch <= 64:
+            raise ValueError("batch_size must be between 1 and 64")
         self._model_name = str(self._cfg["model_name"])
         self._normalize = bool(self._cfg.get("normalize_embeddings", True))
         self._model = None
@@ -29,7 +31,7 @@ class SemanticEncoder:
     def encode_batch(self, texts: List[str]) -> np.ndarray:
         model = self._lazy_model()
         emb = model.encode(
-            texts,
+            [text[:8192] for text in texts],
             batch_size=self._batch,
             convert_to_numpy=True,
             normalize_embeddings=self._normalize,

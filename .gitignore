@@ -8,7 +8,7 @@ venv/
 .ipynb_checkpoints/
 outputs/*
 !outputs/.gitkeep
-!outputs/similarity_results.csv
+!outputs/similarity_results.example.csv
 !outputs/evaluation.json
 !outputs/system_config_snapshot.json
 outputs/store/

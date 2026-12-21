@@ -21,13 +21,9 @@ class IngestedDocument:
     """In-memory bundle during ingest; raw text must not be persisted."""
 
     document_id: str
-    doc_sha256: str
     metadata: DocumentMetadata
     # Ephemeral — cleared before persistence
     raw_text: Optional[str] = None
-    # Privacy-safe structural channel (hashed token ids)
+    # Sensitive ordered sequence, encrypted together with the embeddings.
     structural_token_ids: Optional[List[int]] = None
     embedding: Optional[Any] = None  # np.ndarray set after encoding
-    simhash: int = 0
-    minhash: Optional[List[int]] = None
-    bloom_bits_hex: Optional[str] = None

@@ -30,21 +30,12 @@
   "paths": {
     "corpus_dir": "data",
     "outputs_dir": "outputs",
-    "repo_root": "G:\\Semantic_Plagiarism_Detection_Engine",
+    "repo_root": ".",
     "store_dir": "outputs/store"
   },
   "performance": {
     "batch_size": 32,
     "n_jobs": -1
-  },
-  "privacy": {
-    "bloom_enabled": true,
-    "bloom_num_bits": 1024,
-    "bloom_num_hashes": 3,
-    "minhash_num_perm": 128,
-    "minhash_seed": 42,
-    "simhash_bits": 64,
-    "token_hash_hex_chars": 16
   },
   "project": {
     "name": "Privacy-Preserving Document Similarity Engine",

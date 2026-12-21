@@ -2,10 +2,10 @@
 from __future__ import annotations
 
 import argparse
-import hashlib
 import json
 import logging
 import random
+import uuid
 from pathlib import Path
 from typing import Any, Dict, List
 
@@ -16,8 +16,11 @@ import yaml
 from decision_engine.explain import DecisionEngine
 from evaluation.runner import EvaluationRunner
 from features.semantic import SemanticEncoder
-from ingestion.ingest import CorpusIngester, load_corpus_store, persist_corpus
-from privacy.representations import PrivacyRepresentations
+from ingestion.ingest import (
+    MAX_FILE_BYTES, CorpusIngester, load_corpus_store, normalized_tokens, persist_corpus, read_bounded,
+)
+from privacy.representations import structural_ids
+from privacy.store import store_cipher
 from retrieval.vector_index import VectorIndex
 from similarity_engine.hybrid import HybridSimilarityEngine
 
@@ -57,6 +60,7 @@ def set_determinism(seed: int) -> None:
 
 
 def cmd_ingest(cfg: Dict[str, Any]) -> None:
+    store_cipher()  # Fail before loading a model if no private storage key is available.
     store = REPO_ROOT / cfg["paths"]["store_dir"]
     ingester = CorpusIngester(cfg)
     docs = ingester.ingest_corpus_dir()
@@ -67,10 +71,10 @@ def cmd_ingest(cfg: Dict[str, Any]) -> None:
 
 def cmd_build_index(cfg: Dict[str, Any]) -> None:
     store = REPO_ROOT / cfg["paths"]["store_dir"]
-    emb = np.load(store / "embeddings.npy")
+    emb, _, _, _ = load_corpus_store(store)
     index = VectorIndex(cfg)
     index.fit(emb)
-    index.save_faiss(store / "faiss.index")
+    index.save_faiss(store / "faiss.enc")
 
 
 def cmd_evaluate(cfg: Dict[str, Any]) -> None:
@@ -88,22 +92,18 @@ def cmd_evaluate(cfg: Dict[str, Any]) -> None:
 
 
 def cmd_query(cfg: Dict[str, Any], query_file: Path, top_k: int) -> None:
-    text = query_file.read_text(encoding="utf-8", errors="ignore")
-    normalized = " ".join(text.lower().split())
-    q_hash = hashlib.sha256(normalized.encode("utf-8")).hexdigest()
-
-    priv = PrivacyRepresentations(cfg)
-    max_tok = int(cfg["structural"]["lcs_max_tokens"])
-    q_struct = priv.structural_token_ids_from_text(normalized, max_tokens=max_tok)
-    encoder = SemanticEncoder(cfg)
-    q_emb = encoder.encode_single(normalized).reshape(1, -1)
-
     store = REPO_ROOT / cfg["paths"]["store_dir"]
     emb, meta, struct, lengths = load_corpus_store(store)
+    tokens = normalized_tokens(read_bounded(query_file, MAX_FILE_BYTES), cfg["ingestion"])
+    query_id = str(uuid.uuid4())
+    max_tok = int(cfg["structural"]["lcs_max_tokens"])
+    q_struct = structural_ids(tokens, max_tokens=max_tok)
+    encoder = SemanticEncoder(cfg)
+    q_emb = encoder.encode_single(" ".join(tokens)).reshape(1, -1)
 
     index = VectorIndex(cfg)
     index.attach_embeddings(emb)
-    if not index.try_load_faiss(store / "faiss.index"):
+    if not index.try_load_faiss(store / "faiss.enc"):
         index.rebuild_search_backend()
 
     idx, _sims = index.search(q_emb, top_k)
@@ -120,10 +120,9 @@ def cmd_query(cfg: Dict[str, Any], query_file: Path, top_k: int) -> None:
         decision = decider.classify(hy, sem01, st)
         rows.append(
             {
-                "query_sha256": q_hash,
+                "query_id": query_id,
                 "rank": rank,
                 "candidate_document_id": meta[j]["document_id"],
-                "candidate_source_path": meta[j]["metadata"]["source_path"],
                 "semantic_overlap_pct": decision.semantic_overlap_pct,
                 "structural_overlap_pct": decision.structural_overlap_pct,
                 "hybrid_score_0_1": round(hy, 6),
@@ -141,6 +140,7 @@ def write_config_snapshot(cfg: Dict[str, Any]) -> None:
     out_dir = REPO_ROOT / cfg["paths"]["outputs_dir"]
     out_dir.mkdir(parents=True, exist_ok=True)
     snap = json.loads(json.dumps(cfg, default=str))
+    snap["paths"]["repo_root"] = "."
     (out_dir / "system_config_snapshot.json").write_text(
         json.dumps(snap, indent=2, sort_keys=True), encoding="utf-8"
     )

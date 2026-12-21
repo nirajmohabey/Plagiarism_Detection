@@ -1,10 +1,12 @@
 from __future__ import annotations
 
+import hashlib
 import logging
 from pathlib import Path
 from typing import Any, Dict, Tuple
 
 import numpy as np
+from privacy.store import load_encrypted, save_encrypted
 
 logger = logging.getLogger(__name__)
 
@@ -64,13 +66,17 @@ class VectorIndex:
             self._sk_nn = NearestNeighbors(metric="cosine", algorithm="brute")
             self._sk_nn.fit(self._emb)
 
+    def _cache_context(self) -> bytes:
+        if self._emb is None:
+            raise RuntimeError("Attach corpus embeddings before using the index cache")
+        return b"similarity-faiss-v1" + hashlib.sha256(self._emb.tobytes()).digest()
+
     def save_faiss(self, path: Path) -> None:
         if self._faiss_index is None:
             return
         import faiss
 
-        path.parent.mkdir(parents=True, exist_ok=True)
-        faiss.write_index(self._faiss_index, str(path))
+        save_encrypted(path, faiss.serialize_index(self._faiss_index).tobytes(), self._cache_context())
         logger.info("Saved FAISS index to %s", path)
 
     def try_load_faiss(self, path: Path) -> bool:
@@ -79,7 +85,8 @@ class VectorIndex:
         try:
             import faiss
 
-            self._faiss_index = faiss.read_index(str(path))
+            data = load_encrypted(path, self._cache_context())
+            self._faiss_index = faiss.deserialize_index(np.frombuffer(data, dtype=np.uint8))
             self._backend_effective = "faiss"
             self._sk_nn = None
             logger.info("Loaded FAISS index from %s", path)

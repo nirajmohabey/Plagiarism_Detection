@@ -18,15 +18,6 @@ ingestion:
   # Optional metadata CSV (columns: File, Task, Category) — filename only, not body
   file_information_csv: "data/file_information.csv"
 
-privacy:
-  # Structural channel uses the first 64 bits of SHA-256(normalized_token) per token (stored as uint64 arrays).
-  simhash_bits: 64
-  minhash_num_perm: 128
-  minhash_seed: 42
-  bloom_num_bits: 1024
-  bloom_num_hashes: 3
-  bloom_enabled: true
-
 semantic:
   model_name: "sentence-transformers/all-MiniLM-L6-v2"
   batch_size: 32
