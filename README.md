@@ -26,7 +26,7 @@ The engine compares documents for similar passages or ideas. Treat the index and
 | `retrieval/` | FAISS `IndexFlatIP` or `sklearn.neighbors.NearestNeighbors` (cosine). |
 | `similarity_engine/` | Hybrid combination of semantic + structural channels. |
 | `decision_engine/` | Risk tier (`low` / `medium` / `high`) and explanation (overlap percentages + weights). |
-| `evaluation/` | Pairwise labeled evaluation from **metadata only** (no raw text read from store): positives = (plagiarized-class answer, same-task Wikipedia `orig_*`); negatives = (`non`, origin from **different** task). Reports precision/recall/F1 with **threshold tuning** on a train split. |
+| `evaluation/` | Pairwise labeled evaluation from **metadata only** (no raw text read from store): positives = (plagiarized-class answer, same-task Wikipedia `orig_*`); negatives = (`non` answer, its own same-task origin) and (`non` answer, origins from other tasks). Reports precision/recall/F1 with **threshold tuning** on a train split. |
 | `configs/default.yaml` | Single source of truth for weights, paths, model, batching, `n_jobs`, thresholds. |
 | `run.py` | CLI: `ingest`, `build-index`, `evaluate`, `query`, `pipeline`. |
 
@@ -38,7 +38,19 @@ The engine compares documents for similar passages or ideas. Treat the index and
 - **`semantic_only`** — embedding channel alone  
 - **`hybrid`** — weighted combination  
 
-For each method, the runner **sweeps thresholds** on a training subset of pairs, picks the **best F1**, then reports **validation** and **full-corpus** metrics at that threshold. Metrics are standard **precision, recall, F1, accuracy** for pair-level binary labels. **Ground truth is heuristic** (task-aligned positives vs. cross-task negatives); it is useful for **relative method comparison**, not absolute plagiarism adjudication.
+**Submitted answers are split before pairs are formed**, stratified by class, so no answer contributes to both threshold selection and validation. Each pair is scored once. For each method, the runner sweeps thresholds on the training answers, picks the best F1, then reports **validation** at that threshold, for all pairs and for same-task pairs only. The same-task figure is the harder test, because both texts cover one topic.
+
+Bundled corpus, seed 42, 24 held-out answers (14 positive pairs, 10 same-task negatives, 23 cross-task negatives):
+
+| Method | Threshold | Precision | Recall | F1 | Same-task accuracy |
+|---|---|---|---|---|---|
+| LCS only | 0.167 | 1.00 | 0.86 | 0.92 | 0.92 |
+| Semantic only | 0.900 | 1.00 | 0.64 | 0.78 | 0.79 |
+| Hybrid | 0.633 | 1.00 | 1.00 | 1.00 | 1.00 |
+
+These figures use the model's published CPU-quantized ONNX file, recorded as `encoder` in `outputs/evaluation.json`. The default full-precision encoder can give slightly different scores.
+
+A perfect score on 24 answers is weak evidence. The five source articles appear on both sides of the split because the corpus has no others, so the result does not show performance on new topics. **Ground truth is heuristic**: a `non` label means the student was told not to copy. Use it for relative method comparison, not plagiarism adjudication.
 
 ## 6. Limitations (Honest)
 
